@@ -115,6 +115,8 @@ CLAUSES = {
                     # close finds an earlier stumble by its line's fixed opening.
                     "the first stumble's fixed opening": "the line starts `First stumble:`",
                     "the search for earlier stumbles": "--match comments \"First stumble\"",
+                    # The search prints pull requests and no comment text (round 2 of the same review).
+                    "the read of each found pull request": "`gh pr view <number> --json comments --jq \".comments[].body\"`",
                     "the stumble line in the last section": "then each `First stumble:` line of item 7",
                     "the summary's last section": "the fixed section \"For the next stone\"",
                     "the worktree removal": "git worktree remove <worktrees>/<slug>"},
