@@ -107,6 +107,17 @@ CLAUSES = {
                     "the waiting items in the section": "names every item that waits for the owner",
                     "the row written once": "writes the stone's row once",
                     "where a gotcha lands": "where AGENTS.md \"Maintenance Rules\" says a gotcha lands",
+                    # Release 0.1.21: the engine's rule of 2026-11-30 keeps a first stumble out of its
+                    # instruction files, so the close defers to the repository's rule and names that stumble.
+                    "the repository's rule on a first stumble": "whether a first stumble joins an instruction file at all",
+                    "the first stumble in the summary": "gets one line under \"For the next stone\" in the closing summary",
+                    # Planning reads only some stones' summaries (review round 1 of pull request 30), so the
+                    # close finds an earlier stumble by its line's fixed opening.
+                    "the first stumble's fixed opening": "the line starts `First stumble:`",
+                    "the search for earlier stumbles": "--match comments \"First stumble\"",
+                    # The search prints pull requests and no comment text (round 2 of the same review).
+                    "the read of each found pull request": "`gh pr view <number> --json comments --jq \".comments[].body\"`",
+                    "the stumble line in the last section": "then each `First stumble:` line of item 7",
                     "the summary's last section": "the fixed section \"For the next stone\"",
                     "the worktree removal": "git worktree remove <worktrees>/<slug>"},
     "coordinate-stone": {"no row and no registry entry": "writes no workstream row and no registry entry",
@@ -125,12 +136,17 @@ CLAUSES = {
                          "the same step after an exit 2": "runs the tool on the same step again before any sibling's "
                                                           "merge",
                          "the head with no run": "A head with no checks has no run to wait for",
-                         "the fix alone": "the message asks for the fix alone, pushed once"},
+                         "the fix alone": "the message asks for the fix alone, pushed once",
+                         # Release 0.1.21: a step's gotcha reaches a tracked doc by the repository's rule alone.
+                         "a gotcha's way into a tracked doc": "only when the repository's rule on gotchas sends it there"},
 }
 # The texts a skill must not hold: no close writes the gotcha history (the engine's issue 962, ask 4), no first
 # step marks a stone open in a record, no findings doc gets a docs-map row (the engine's issue 995), and the close
 # sets the findings folder against no cap, which the owner dropped on 2026-11-12.
 FORBIDDEN = {"close-stone": {"the gotcha history": "gotcha-history.md",
+                             # Release 0.1.21: no close writes a gotcha at its first stumble whatever the
+                             # repository's rule says.
+                             "a gotcha written at its first stumble": "write it now where",
                              "the docs-map check": "lists the stone's findings doc",
                              "the findings cap": "those of `documents/findings/`",
                              # The owner reads the section alone (ruled 2026-11-16), so no reply pastes the summary whole.
@@ -138,6 +154,7 @@ FORBIDDEN = {"close-stone": {"the gotcha history": "gotcha-history.md",
                              # The tool holds the parts' order; a count in the skill went stale once (pull request 24).
                              "a count of the section's parts": "A fourth part"},
              "coordinate-stone": {"the row set to open": "to \"open\"",
+                                  "a step's gotcha written straight into a doc": "or into the tracked doc that owns its rule",
                                   # The hook also passes on the session's project directory (round 2 of pull
                                   # request 26), so no text says a fresh step worktree never finds the override.
                                   "the hook's rule without its condition": "and not for one in a fresh step worktree"},
