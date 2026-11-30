@@ -110,7 +110,12 @@ CLAUSES = {
                     # Release 0.1.21: the engine's rule of 2026-11-30 keeps a first stumble out of its
                     # instruction files, so the close defers to the repository's rule and names that stumble.
                     "the repository's rule on a first stumble": "whether a first stumble joins an instruction file at all",
-                    "the first stumble in the summary": "is named under \"For the next stone\" in the closing summary",
+                    "the first stumble in the summary": "gets one line under \"For the next stone\" in the closing summary",
+                    # Planning reads only some stones' summaries (review round 1 of pull request 30), so the
+                    # close finds an earlier stumble by its line's fixed opening.
+                    "the first stumble's fixed opening": "the line starts `First stumble:`",
+                    "the search for earlier stumbles": "--match comments \"First stumble\"",
+                    "the stumble line in the last section": "then each `First stumble:` line of item 7",
                     "the summary's last section": "the fixed section \"For the next stone\"",
                     "the worktree removal": "git worktree remove <worktrees>/<slug>"},
     "coordinate-stone": {"no row and no registry entry": "writes no workstream row and no registry entry",
