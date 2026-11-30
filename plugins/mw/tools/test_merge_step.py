@@ -182,10 +182,12 @@ class Fake:
     tree is the merge-tree outcome: "same" as the head's tree, "differs", or "conflict"; bases is how many
     merge bases `git merge-base --all` names for the head and the stone branch, or ERROR when the call fails; locked
     maps the start of a git command to how many of its runs fail on a ref lock before it succeeds; check_runs lists
-    the head's check-run replies in turn, the last repeating, each a list of check runs or ERROR."""
+    the head's check-run replies in turn, the last repeating, each a list of check runs or ERROR; runners is the
+    reply to the self-hosted runner list, a list of runners or ERROR, and a repository with none by default."""
 
     def __init__(self, run_lists, base="stone/12-save", jobs=SUMMARY, deletes="false", below=True, moved=False,
-                 tree="same", comments=(), bases=1, locked=None, check_runs=((),)):
+                 tree="same", comments=(), bases=1, locked=None, check_runs=((),), runners=()):
+        self.runners = runners
         self.calls, self.clock, self.merged, self.sleeps = [], created + 60, False, []
         self.run_lists, self.base, self.deletes, self.below, self.moved = run_lists, base, deletes, below, moved
         self.jobs = jobs if isinstance(jobs, tuple) else (jobs,)
@@ -210,6 +212,8 @@ class Fake:
         if line.startswith("gh api") and "/check-runs" in line:
             listed = self.check_runs.pop(0) if len(self.check_runs) > 1 else self.check_runs[0]
             return (1, "HTTP 502") if listed == ERROR else {"total_count": len(listed), "check_runs": list(listed)}
+        if line.startswith("gh api") and "/actions/runners" in line:
+            return (1, "HTTP 403") if self.runners == ERROR else {"total_count": len(self.runners), "runners": list(self.runners)}
         if line.startswith("gh api"):
             return self.deletes
         if line.startswith("gh pr view") and "isDraft" in line:
@@ -311,6 +315,45 @@ fake = Fake([[]], check_runs=[[check_run("queued")]])
 code, merges, said = scenario(fake)
 check("check runs: one queued past ten minutes stops for the runner, not as no run",
       (code, merges, "check run 9 queued over ten minutes" in said, "no run" in said), (2, [], True, False))
+
+
+def runner(name, status="online", busy=True):
+    return {"id": 1, "name": name, "os": "Linux", "status": status, "busy": busy}
+
+
+BUSY = [runner("pc"), runner("laptop")]
+MERGE = [["gh", "pr", "merge", "42", "--merge", "--match-head-commit", "a" * 40]]
+for name, listed, want in (("both online and busy", BUSY, ["pc", "laptop"]),
+                           ("one busy, one offline", [runner("pc"), runner("laptop", "offline", False)], ["pc"]),
+                           ("one online and idle", [runner("pc"), runner("laptop", busy=False)], []),
+                           ("none online", [runner("pc", "offline", False)], []), ("none listed", [], []),
+                           ("a gh error", ERROR, [])):
+    ms.run = Fake([[]], runners=listed)
+    check(f"runners: {name}", ms.runners_busy(), want)
+# A run queued 30 polls, eleven minutes with the scenario's first minute, then running, then green.
+fake = Fake([runs((1, "queued", ""))] * 30 + [runs((1, "in_progress", "")), GREEN], runners=BUSY)
+code, merges, said = scenario(fake)
+check("busy runners: a run queued past ten minutes is waited for, then merged, and the wait is said once",
+      (code, merges, sum(fake.sleeps) > ms.QUEUED_SECONDS, said.count("behind busy runners (pc, laptop)")),
+      (0, MERGE, True, 1))
+for name, listed in (("an idle runner", [runner("pc"), runner("laptop", busy=False)]),
+                     ("no runner online", [runner("pc", "offline", False)]), ("a gh error", ERROR)):
+    fake = Fake([runs((1, "queued", ""))], runners=listed)
+    code, merges, said = scenario(fake)
+    check(f"busy runners: {name} stops at ten minutes", (code, merges, "queued over ten minutes; check the runner" in said,
+          sum(fake.sleeps) <= ms.QUEUED_SECONDS), (2, [], True, True))
+fake = Fake([runs((1, "queued", ""))], runners=BUSY)
+code, merges, said = scenario(fake)
+check("busy runners: a run queued past the hour stops for the runner",
+      (code, merges, "queued over 60 minutes behind busy runners (pc, laptop)" in said,
+       ms.BUSY_QUEUE_SECONDS - 60 - ms.POLL_SECONDS < sum(fake.sleeps) <= ms.BUSY_QUEUE_SECONDS),
+      (2, [], True, True))
+# Fifty minutes queued behind busy runners, then a run of fifty: past the overall limit from the tool's start,
+# within it from the last poll that found the run queued.
+fake = Fake([runs((1, "queued", ""))] * 150 + [runs((1, "in_progress", ""))] * 150 + [GREEN], runners=BUSY)
+code, merges, _ = scenario(fake)
+check("busy runners: the overall limit counts from the last queued poll",
+      (code, merges, sum(fake.sleeps) > ms.WAIT_SECONDS), (0, MERGE, True))
 check("moved head: no merge", scenario(Fake([GREEN], moved=True))[:2], (2, []))
 check("deletes on merge: no merge", scenario(Fake([GREEN], deletes="true"))[:2], (2, []))
 fake = Fake([GREEN])
