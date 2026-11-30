@@ -57,7 +57,15 @@ STANDING = {"the rule files": ".claude/rules/", "the worktree line": "`git workt
             "the guard-file step's exception": "builds on its own branch inside the stone's worktree",
             "one guard-file step at a time": "one such step at a time",
             "where the hook reads the override": "only for an edit in that checkout or for a session started there",
-            "the hook's condition": "unless the session started in the stone's worktree"}
+            "the hook's condition": "unless the session started in the stone's worktree",
+            # Release 0.1.20: GitHub starts no run on a pull request that conflicts with its base, and a builder
+            # waited four hours for one (Iteration Zero's pull request 1182); each further push pays a full run.
+            "the conflict read": "`gh pr view <pr> --json mergeable --jq .mergeable`",
+            "the merge of the base on a conflict": "On `CONFLICTING`, merge the base the pull request names into the step",
+            "the wait's end": "ten minutes after its push ends the wait",
+            "the pull request after the last commit": "Open the pull request only when the step's last commit is pushed",
+            "no unasked merge of the stone branch": "Never merge the stone branch into the step unasked",
+            "a fix and a merge in one push": "commit both and push once"}
 # CI's run is a step's one full gate (the engine's issue 942), so the body names
 # no full local suite run: the coordinator's brief names one for a step that changes a file CI does not build.
 UNFILTERED = {"an unfiltered run": "unfiltered", "the suite wrapper": "run_tests.bat",
@@ -109,7 +117,15 @@ CLAUSES = {
                          "the switch back": "switches the stone's worktree back to the stone branch",
                          "where the hook reads the override": "only for an edit in that checkout or for a session "
                                                               "started there",
-                         "the hook's condition": "unless the session started in the stone's worktree"},
+                         "the hook's condition": "unless the session started in the stone's worktree",
+                         # Release 0.1.20: a sibling that merges first makes a waiting step's run stale
+                         # (Iteration Zero's pull request 1270).
+                         "one step landing at a time": "starts no other merge on the stone until that step merges or "
+                                                       "its run ends red",
+                         "the same step after an exit 2": "runs the tool on the same step again before any sibling's "
+                                                          "merge",
+                         "the head with no run": "A head with no checks has no run to wait for",
+                         "the fix alone": "the message asks for the fix alone, pushed once"},
 }
 # The texts a skill must not hold: no close writes the gotcha history (the engine's issue 962, ask 4), no first
 # step marks a stone open in a record, no findings doc gets a docs-map row (the engine's issue 995), and the close

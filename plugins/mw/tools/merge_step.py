@@ -38,7 +38,14 @@ One command does a step's merge mechanics (the owner's ruling of 2026-10-13). In
    that none exists, and a check run not yet completed is pending too. It stops on a red run,
    on a run or check run queued past ten minutes (documents/process/ci-runner.md, "When a run
    stays queued"), on no run and no pending check run after the same ten minutes, and on green
-   runs that all show no summary.
+   runs that all show no summary. One case waits on past the ten minutes: the repository's
+   self-hosted runners that are online are all busy, so the run only waits its turn. The tool
+   then keeps the stone's lock and waits up to an hour from the run's creation, and the
+   overall limit counts from the last poll that found the run queued so. It says so once. An
+   online runner that is idle, no runner online, a repository that lists none and a gh error
+   all stop at ten minutes as before. On Iteration Zero's run-book stone the stop released the
+   lock under plain load, a sibling merged first, and the waiting step's run went stale, so it
+   paid one more full run (the game's pull request 1270).
 5. It merges with a merge commit, only at the head CI passed (`--match-head-commit`).
 6. It posts the brief on the stone's pull request and prints it. It never squashes, deletes
    a branch or force-pushes, so a step stacked on the merged one keeps its base.
@@ -98,6 +105,9 @@ MAX_POLL_SECONDS = 160  # the backoff's ceiling while GitHub's reply is unknown
 # takes the same limit: on 2026-10-22 a 180-second wait ruled "no run" while a run sat queued.
 QUEUED_SECONDS = 600
 QUEUED = ("queued", "waiting", "pending", "requested")
+# A run queued behind runners that are online and busy only waits its turn, so the ten-minute stop does not
+# apply to it. An hour is the longest the tool waits for that turn; past it the runner check applies again.
+BUSY_QUEUE_SECONDS = 3600
 WAIT_SECONDS = 3600  # twice the build job's 30-minute limit, so a queued start still fits
 # Every worktree of a repository shares one .git, so two fetches, or a fetch and a push, race on one ref file.
 REF_LOCK = re.compile(r"cannot lock ref|Unable to create .*\.lock|unable to update local ref", re.IGNORECASE)
@@ -312,10 +322,21 @@ def ci_verdict(runs):
     return ("unknown", unknown) if unknown else ("unbuilt", [r["databaseId"] for r in done])
 
 
-def queued_too_long(runs, at):
-    """The ids of the runs still queued QUEUED_SECONDS after GitHub created them."""
+def queued_too_long(runs, at, limit=QUEUED_SECONDS):
+    """The ids of the runs still queued limit seconds after GitHub created them."""
     return [r["databaseId"] for r in runs if r["status"] in QUEUED and r.get("createdAt")
-            and at - datetime.fromisoformat(r["createdAt"].replace("Z", "+00:00")).timestamp() > QUEUED_SECONDS]
+            and at - datetime.fromisoformat(r["createdAt"].replace("Z", "+00:00")).timestamp() > limit]
+
+
+def runners_busy():
+    """The names of the repository's self-hosted runners when one is online and every online one is busy, else [].
+
+    An online runner that is idle, no runner online, a repository that lists none and a gh error all give [],
+    so the caller's ten-minute stop holds for each of them."""
+    reply = gh_try(["api", "repos/{owner}/{repo}/actions/runners?per_page=100"])
+    listed = reply.get("runners") if isinstance(reply, dict) else None
+    online = [r for r in listed if isinstance(r, dict) and r.get("status") == "online"] if isinstance(listed, list) else []
+    return [str(r.get("name")) for r in online] if online and all(r.get("busy") is True for r in online) else []
 
 
 def wrote_summary(jobs):
@@ -413,7 +434,7 @@ def merge_stone_in(branch, sha, stone):
 
 def wait_for_ci(pr, head):
     """Wait until a green run on the head that wrote the summary decides; it returns at once when one already has."""
-    start, delay = now(), POLL_SECONDS
+    start, delay, said = now(), POLL_SECONDS, False
     while True:
         verdict, ids, runs = ci_state(pr, head)
         if verdict == "green":
@@ -426,8 +447,20 @@ def wait_for_ci(pr, head):
         late = queued_too_long(runs, now())
         if late:
             kind = "check run" if runs[0].get("check") else "run"
-            raise Stop(2, f"{kind} {', '.join(map(str, late))} queued over ten minutes; check the runner "
-                          "(documents/process/ci-runner.md, \"When a run stays queued\")")
+            named = f"{kind} {', '.join(map(str, late))}"
+            busy = runners_busy()
+            if not busy:
+                raise Stop(2, f"{named} queued over ten minutes; check the runner "
+                              "(documents/process/ci-runner.md, \"When a run stays queued\")")
+            if queued_too_long(runs, now(), BUSY_QUEUE_SECONDS):
+                raise Stop(2, f"{named} queued over {BUSY_QUEUE_SECONDS // 60} minutes behind busy runners "
+                              f"({', '.join(busy)}); check the runner "
+                              "(documents/process/ci-runner.md, \"When a run stays queued\")")
+            if not said:
+                print(f"[merge_step] {named} queued over ten minutes behind busy runners ({', '.join(busy)}): "
+                      "waiting on, the stone's lock held", flush=True)
+                said = True
+            start = now()  # the overall limit counts from the last poll that found the run queued behind busy runners
         if verdict == "none" and now() - start > QUEUED_SECONDS:
             raise Stop(2, f"no run or pending check run on {head[:8]} after {QUEUED_SECONDS // 60} minutes; "
                           "push a commit to start one")
