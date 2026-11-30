@@ -20,7 +20,7 @@ Two related tasks live here. Work out which one is being asked for; ask if it is
 
 ## When an entry lands
 
-At the latest when the stone closes; a step may add its own as it merges. For a stone whose exit test is an owner check, the close entry lands in the closing step before the owner's verdict, so the stone review reads it (`mw:close-stone` skill, ruled by the owner on 2026-10-11); a feedback round adds its own lines in its step. Never a second "docs: close Stone N" pull request.
+At the latest when the stone closes; a step may add its own as it merges. For a stone whose exit test is an owner check, the close entry lands in the closing step before the owner's verdict, so the stone review reads it (`mw:close-stone` skill); a feedback round adds its own lines in its step. Never a second "docs: close Stone N" pull request.
 
 ## Cutting a release
 

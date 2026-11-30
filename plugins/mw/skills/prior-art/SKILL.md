@@ -40,7 +40,7 @@ A plan with no prior-art question says so in one line with the reason, and no do
 
 ## The subagent prompt
 
-Research runs in a subagent so the main session keeps its context. The call names the subagent's model, Opus, because a subagent inherits its parent's model and a Fable planning session would otherwise run the research on Fable (ruled by the owner on 2026-10-13; `documents/process/model-choice.md`). The prompt carries the question, the catalog rows for its sources, the three rules CLAUDE.md names for every delegation, and a fourth that this skill adds, because the subagent sees neither CLAUDE.md nor AGENTS.md:
+Research runs in a subagent so the main session keeps its context. The call names the subagent's model, Opus, because a subagent inherits its parent's model and a Fable planning session would otherwise run the research on Fable (`documents/process/model-choice.md`). The prompt carries the question, the catalog rows for its sources, the three rules CLAUDE.md names for every delegation, and a fourth that this skill adds, because the subagent sees neither CLAUDE.md nor AGENTS.md:
 
 1. The reference game at `c:/projects/iteration-zero` is read-only.
 2. Untracked scratch files at the repository root are the owner's notebook, not a source.
